@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskGear: Tactical Scaffolding</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4">
+    <div class="max-w-md mx-auto">
+        <header class="mb-6 border-b border-gray-700 pb-2">
+            <h1 class="text-2xl font-bold text-blue-400">TaskGear</h1>
+            <p class="text-sm text-gray-400">Status: <span id="rank-display">Stone Rank</span></p>
+        </header>
+
+        <!-- Instructions -->
+        <div class="bg-gray-800 p-4 rounded-lg mb-6 border border-blue-500/30">
+            <h3 class="font-bold text-blue-300 mb-1">Current Directive:</h3>
+            <p id="instruction-text" class="text-sm">Select an unequipped slot, activate the 5-min Sprint, and complete the micro-task.</p>
+        </div>
+
+        <!-- Grid -->
+        <div id="grid-container" class="grid grid-cols-2 gap-3 mb-6"></div>
+
+        <!-- Timer -->
+        <div class="bg-gray-800 p-6 rounded-xl text-center border border-gray-700">
+            <div id="timer-display" class="text-5xl font-mono mb-4 text-white">05:00</div>
+            <button onclick="toggleTimer()" id="timer-btn" class="w-full bg-blue-600 py-3 rounded-lg font-bold">Activate Sprint</button>
+            <button onclick="resetData()" class="mt-4 text-xs text-gray-500 underline">Reset All Progress</button>
+        </div>
+    </div>
+
+    <script>
+        let timeLeft = 300;
+        let timerInterval = null;
+        let state = JSON.parse(localStorage.getItem('taskgear_state')) || {
+            slots: Array(6).fill(false),
+            rank: 0
+        };
+        const ranks = ["Stone", "Iron", "Bronze", "Silver", "Gold", "Diamond"];
+
+        function save() { localStorage.setItem('taskgear_state', JSON.stringify(state)); }
+
+        function render() {
+            const container = document.getElementById('grid-container');
+            container.innerHTML = '';
+            document.getElementById('rank-display').innerText = `${ranks[state.rank]} Rank`;
+            
+            state.slots.forEach((filled, i) => {
+                const btn = document.createElement('button');
+                btn.className = `h-20 rounded-lg font-bold text-sm ${filled ? 'bg-green-700' : 'bg-gray-700'}`;
+                btn.innerText = filled ? `Equipped` : `Slot ${i + 1}`;
+                btn.onclick = () => {
+                    state.slots[i] = !state.slots[i];
+                    checkAscension();
+                    save();
+                    render();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAscension() {
+            if (state.slots.every(s => s) && state.rank < ranks.length - 1) {
+                state.rank++;
+                state.slots = Array(6).fill(false);
+                alert("Ascension Complete! You have leveled up to " + ranks[state.rank]);
+            }
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('timer-btn');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.innerText = "Resume Sprint";
+            } else {
+                btn.innerText = "Pause";
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    document.getElementById('timer-display').innerText = 
+                        `${Math.floor(timeLeft/60).toString().padStart(2,'0')}:${(timeLeft%60).toString().padStart(2,'0')}`;
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        alert("Sprint Finished! Did you complete the task? Equip the slot.");
+                        timeLeft = 300;
+                        btn.innerText = "Activate Sprint";
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetData() {
+            if(confirm("Reset all progress?")) {
+                state = { slots: Array(6).fill(false), rank: 0 };
+                save(); render();
+            }
+        }
+
+        render();
+    </script>
+</body>
+</html>
